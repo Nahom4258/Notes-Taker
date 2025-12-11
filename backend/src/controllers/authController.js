@@ -34,15 +34,20 @@ const signup = async (req, res) => {
     }
 
     const verificationToken = generateRandomToken();
+    console.log('Generated verification token for', email, ':', verificationToken);
 
-    const user = await User.create({
+    const user = new User({
       email,
       password,
       verificationToken,
     });
 
+    await user.save();
+    console.log('User saved with verification token');
+
     try {
       await sendVerificationEmail(email, verificationToken);
+      console.log('Verification email sent to:', email);
     } catch (emailError) {
       console.error('Email sending failed:', emailError);
     }
@@ -141,10 +146,12 @@ const login = async (req, res) => {
 const verifyEmail = async (req, res) => {
   try {
     const { token } = req.params;
+    console.log('Verification attempt with token:', token);
 
     const user = await User.findOne({ verificationToken: token }).select('+verificationToken');
 
     if (!user) {
+      console.log('No user found with verification token:', token);
       logEmailVerification(null, false);
       return res.status(400).json({
         success: false,
@@ -152,17 +159,20 @@ const verifyEmail = async (req, res) => {
       });
     }
 
+    console.log('User found, verifying:', user.email);
     user.isVerified = true;
     user.verificationToken = undefined;
     await user.save();
 
     logEmailVerification(user._id, true);
+    console.log('Email verified successfully for:', user.email);
 
     res.status(200).json({
       success: true,
       message: 'Email verified successfully',
     });
   } catch (error) {
+    console.error('Verification error:', error);
     res.status(500).json({
       success: false,
       message: error.message || 'Server error',
